@@ -224,8 +224,11 @@ musl, so both are the core's own.
 ## 2026-11-30: other games of the engine (chimera#695)
 
 Decision (user-decided, 2026-11-30, chimera#695): the core plays other games
-made with the engine, not only Surge the Rabbit. Surge the Rabbit and its
-movies stay as they are.
+made with the engine, not only Surge the Rabbit.
+
+Surge the Rabbit was not meant to change. That aim was not part of the
+decision. One route was compared before and after (below); no user's movie
+was played.
 
 **The cause.** The `game` slot already took another game's zip, with its files
 in a folder of the zip or not. Ashura The Glitch (the SAGE 24 demo, made with
