@@ -54,7 +54,6 @@ struct driver
 	uint64_t frames;
 
 	int16_t audio[OSG_AUDIO_FRAMES * 2];
-	uint32_t video[OSG_VIDEO_MAX_WIDTH * OSG_VIDEO_MAX_HEIGHT];
 	int video_w, video_h;
 
 	char argv_buf[2048];
@@ -63,6 +62,11 @@ struct driver
 };
 
 static struct driver g;
+
+/* the picture, outside `g` so that starting (which clears `g`) does not
+ * touch it: only the rows a game's picture fills are ever written, so a
+ * 426x240 game's savestates carry 0.4 MB of it, not the whole 33 MB */
+static uint32_t g_video[OSG_VIDEO_MAX_WIDTH * OSG_VIDEO_MAX_HEIGHT];
 
 /* seams.c: when set, the engine's draw calls do nothing (the picture is not looked at) */
 extern int osurge_skip_drawing;
@@ -154,6 +158,21 @@ int osurgedrv_init(char *err, int errsize)
 	engine_init(&g.cmd);
 	engine_mainloop_begin();
 	g_jmp_set = 0;
+	/* the game's window: its screen size times the resolution setting */
+	ALLEGRO_DISPLAY *d = al_get_current_display();
+	if (d)
+	{
+		int w = al_get_display_width(d), h = al_get_display_height(d);
+		if (w > OSG_VIDEO_MAX_WIDTH || h > OSG_VIDEO_MAX_HEIGHT)
+		{
+			snprintf(err, (size_t)errsize, "error.window_too_big" TEXT_ARG "%d" TEXT_ARG "%d" TEXT_ARG "%d" TEXT_ARG "%d" TEXT_ARG "%d",
+				w, h, g.settings.resolution, OSG_VIDEO_MAX_WIDTH, OSG_VIDEO_MAX_HEIGHT);
+			g.dead = 1;
+			return 0;
+		}
+		g.video_w = w;
+		g.video_h = h;
+	}
 	g.init_done = 1;
 	osurgedrv_state_publish();
 	return 1;
@@ -172,14 +191,13 @@ static void read_picture(void)
 	const unsigned char *px = d ? al_osmesa_pixels(d) : NULL;
 	if (!px) return;
 	int w = al_get_display_width(d), h = al_get_display_height(d);
-	if (w > OSG_VIDEO_MAX_WIDTH) w = OSG_VIDEO_MAX_WIDTH;
-	if (h > OSG_VIDEO_MAX_HEIGHT) h = OSG_VIDEO_MAX_HEIGHT;
+	if (w > OSG_VIDEO_MAX_WIDTH || h > OSG_VIDEO_MAX_HEIGHT) return; /* refused at start; the window never grows */
 	int full = al_get_display_width(d);
 	/* OSMesa's buffer is RGBA with its bottom row first */
 	for (int y = 0; y < h; y++)
 	{
 		const unsigned char *s = px + (size_t)(al_get_display_height(d) - 1 - y) * full * 4;
-		uint32_t *o = g.video + (size_t)y * w;
+		uint32_t *o = g_video + (size_t)y * w;
 		for (int x = 0; x < w; x++, s += 4)
 			o[x] = 0xFF000000u | (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | (uint32_t)s[2];
 	}
@@ -226,7 +244,7 @@ const uint32_t *osurgedrv_video(int *w, int *h)
 {
 	*w = g.video_w ? g.video_w : 426;
 	*h = g.video_h ? g.video_h : 240;
-	return g.video;
+	return g_video;
 }
 
 const int16_t *osurgedrv_audio(int *samples)

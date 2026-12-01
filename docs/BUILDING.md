@@ -48,6 +48,11 @@ All of them are in `waterbox/`; each takes `-m <miniBox dir>`.
     waterbox/tests/run-frontend.sh --chimera-root <chimera> -m <mb>   # the package through chimera-run and Chimera's window
     <chimera>/build/meson-linux/source/ui/test-packages build/package   # Chimera's contract tests
 
+One test plays a game that may not be distributed, Ashura The Glitch
+(https://gamejolt.com/games/ashuratheglitch/878763, free). Put its zip at
+`tests/roms-local/ashura.zip`, a folder git ignores. Without it the test is
+skipped.
+
 `docs/PLAN.md` says what each test compares and how long it takes.
 
 ## What CI does

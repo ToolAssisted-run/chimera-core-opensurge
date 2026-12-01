@@ -25,7 +25,7 @@
 #include "gate-harness.h"
 
 /* matches waterbox.config memoryLayoutMiB: sbrk, sealed, invisible, plain, mmap */
-#define LAYOUT_MIB 256, 256, 4, 4, 512
+#define LAYOUT_MIB 256, 1024, 4, 4, 4096
 
 typedef struct { FILE *f; } freader;
 static intptr_t file_read(uintptr_t ud, uint8_t *d, uintptr_t s) { return (intptr_t)fread(d, 1, s, ((freader *)ud)->f); }
@@ -165,7 +165,7 @@ static void build_host(void)
 	FILE *wf = fopen(g_wbxPath, "rb");
 	if (!wf) { perror(g_wbxPath); exit(1); }
 
-	const uint32_t mib[] = { LAYOUT_MIB };
+	const uint64_t mib[] = { LAYOUT_MIB }; /* 64 bits: 4096 MiB << 20 does not fit in 32 */
 	mb_memory_layout_template layout = { mib[0] << 20, mib[1] << 20, mib[2] << 20, mib[3] << 20, mib[4] << 20 };
 	freader fr = { wf };
 	mb_return r;

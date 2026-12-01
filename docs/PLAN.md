@@ -201,9 +201,8 @@ musl, so both are the core's own.
   file; the tests that find what fails only there (stacks, the thread pointer)
   have not been run for this core. aarch64 is a build of its own and was not
   built.
-- **A real third-party game.** The `game` slot is tested with Surge the
-  Rabbit's own files zipped in a folder, which plays like the built-in copy. A
-  fan game was not tried.
+- **Third-party games.** Ashura The Glitch was played (below, "Other games").
+  No other fan game was tried.
 - **A gamepad.** The default bindings are checked to be the ones Chimera adopts;
   no pad was connected.
 - **Real time.** Drawing is slow (above): the core does not play in real time.
@@ -221,3 +220,84 @@ musl, so both are the core's own.
   to look them over.
 - **The mouse and the touch screen.** The engine's mouse is installed and never
   moves; touch is not there. The game's menus need neither.
+
+## 2026-11-30: other games of the engine (chimera#695)
+
+Decision (user-decided, 2026-11-30, chimera#695): the core plays other games
+made with the engine, not only Surge the Rabbit. Surge the Rabbit and its
+movies stay as they are.
+
+**The cause.** The `game` slot already took another game's zip, with its files
+in a folder of the zip or not. Ashura The Glitch (the SAGE 24 demo, made with
+engine 0.6.1.1; this core builds 0.6.1.3) was read and started, and then ran
+out of memory. It loads far larger pictures than Surge the Rabbit: up to
+3840x3960 pixels, 58 MB each as a texture, and its 441 pictures would be 1 GB
+if all were loaded. The sandbox gave large allocations 512 MiB (the `mmap`
+region). Mesa, the software OpenGL, could not get memory for a texture
+(`GL_OUT_OF_MEMORY in glTexImage`), and the program then wrote to address 0.
+Those are the two errors in the report. The native build has no such limit and
+played the same zip.
+
+**What changed.**
+
+- The `mmap` region is 4096 MiB (was 512), and the region the game's zip is
+  read into is 1024 MiB (was 256; Ashura's zip is 181 MB). These are limits,
+  not memory used. Playing Ashura for 1201 steps, the sandbox's process used
+  at most 1.9 GB.
+- The picture can be up to 3840x2160 (was 1704x960). The old size was four
+  times Surge the Rabbit's 426x240, but a game sets its own size in
+  `surge.cfg`: Ashura's is 640x360, so resolutions 3 and 4 were cut off.
+- A game whose screen times the Resolution setting is larger than that does
+  not start, and the error gives both sizes. Before, it was cut off without a
+  word. The error and the Resolution setting's new description are in all 26
+  language files.
+- The picture's memory is no longer cleared at start, so savestates do not
+  carry the part a game never draws. The states of the Surge the Rabbit route
+  stay at 21.5 MB.
+- `run-wbx`, the test program that runs the sandbox, worked out the region
+  sizes in 32 bits, and 4096 MiB became 0. It uses 64 bits now. Chimera
+  already did.
+
+**Compatibility mode** (the engine's way of running games made for older
+versions) is off, as before: the core starts a game with `--game-folder` only.
+Ashura's author asks for it to be off. A game that needs it on is not covered;
+that would be a new setting, which is the owner's to decide.
+
+**What was measured.**
+
+- `run-gate.sh`: all 20 tests pass, in 13 minutes. Four are new ("other
+  games"): a 640x360 game whose first level has ten 4096x4096 pictures (640 MB
+  of textures, made by `make-zips.py`) plays 300 steps; at resolution 4 it
+  draws 2560x1440; a 4000x2400 picture is refused; and Ashura plays 600 steps.
+  The Ashura test runs only where `tests/roms-local/ashura.zip` exists, so it
+  is skipped in CI.
+- Broken on purpose: run against the core as it was before this change, all
+  four fail. The two that need memory stop with `GL_OUT_OF_MEMORY`, the third
+  draws 1704x960, and in the fourth nothing is refused.
+- Surge the Rabbit, the core before and after the change, 3000 steps in the
+  sandbox: the same sound, game state and pictures (every 50th step drawn).
+- Ashura, native and sandbox the same: 1201 steps in `levels/ghz.lev`
+  (startLevel), and 2601 steps from power-on, through the title and its menus, to a new game
+  and play in its first level. In `ghz.lev`, a state saved at step 600 and
+  loaded into a new host, and saving and loading before each of 130 steps, are
+  the same as a straight run. The last of those 130 states was 16.2 MB; a
+  state deep in play was not measured.
+- Ashura as a project in `chimera-run`, 1200 steps in `ghz.lev`: the Game
+  State and the last picture are the native build's, every pixel.
+- `run-frontend.sh`: 8 of 8. Chimera's contract tests: 0 failed.
+
+**A mistake worth knowing.** In the first full run the new driver code had not
+been compiled: the copied files kept timestamps older than the objects built
+from them, so `make` skipped them. The new tests for the picture's size and
+the refusal failed and showed it. After copying changed files to another
+machine, `touch` them. The numbers above are from the run after that.
+
+**Not proved.**
+
+- The pictures were not compared with Ashura running in the standalone engine.
+- Ashura was not played past its first level or opened in Chimera's window.
+- Its sound was compared only between the native and sandbox builds.
+- No zip larger than Ashura's 181 MB was tried.
+- Windows and macOS were not run.
+- The new texts in the other 25 languages were written by an AI model and not
+  read by native speakers.

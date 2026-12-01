@@ -34,6 +34,9 @@ Drawing on the graphics card is later work. Details are in "Speed" below.
 Nothing is needed to play Surge the Rabbit. Optional files:
 
 - **game**: a zip of another game's folder (the folder with its `surge.cfg`).
+  The zip a game is published as works as it is, when that folder is in it:
+  Ashura The Glitch's does. The zip can be up to about 1 GB, and the game's
+  screen times the Resolution setting up to 3840x2160.
 - **savedata**: a zip of the files the game wrote in an earlier play (Game >
   Export Save Data writes it).
 

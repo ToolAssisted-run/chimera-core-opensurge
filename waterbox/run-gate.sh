@@ -19,6 +19,12 @@
 #                read); resolution 2 draws a picture twice the size
 #   game         a game of the project's own, given as a zip with the engine's
 #                files in a folder of it, plays the same as the built-in one
+#   other games  a game made like other games of the engine (chimera#695): a
+#                640x360 screen and 640 MB of pictures plays, native = sandbox,
+#                and draws 640x360 (2560x1440 at resolution 4); a window
+#                larger than the core hands over is refused with its size;
+#                Ashura The Glitch, when tests/roms-local/ashura.zip is there
+#                (it is not in the repository), plays native = sandbox
 #   saves        a file the project starts with is in Export Save Data
 #   refusals     a game zip that is not a game says why
 #   sound        the route's sound is not silence
@@ -165,6 +171,56 @@ if [ "$(machine "$work/own/n")" = "$(machine "$work/builtin/n")" ] && [ "$(value
 	same game "$work/own/w" "$work/own/n" "the game of the project's own: native = sandbox"
 else
 	fail "game: the zip's game is not the built-in one"; diff <(digests "$work/own/n") <(digests "$work/builtin/n") | head
+fi
+echo "== other games (chimera#695)"
+mkdir -p "$work/wide"
+cp "$work/zips/big.zip" "$work/wide/big.zip"
+printf '{"game": ["big.zip"]}' > "$work/wide/slots"
+printf '%s' "$level" > "$work/wide/settings"
+"$native" "$work/wide" --frames 300 --movie "$work/route.txt" --draw-every 100 --screenshot 299:"$work/wide/s.tga" > "$work/wide/n" 2> "$work/wide/n.err" || true
+"$wbx" "$core" "$work/wide" --frames 300 --movie "$work/route.txt" --draw-every 100 > "$work/wide/w" 2> "$work/wide/w.err" || true
+if [ -n "$(value "$work/wide/w" videoHash)" ] && [ "$(size "$work/wide/s.tga")" = 640x360 ]; then
+	same "other games" "$work/wide/w" "$work/wide/n" "a 640x360 game with ten 4096x4096 pictures in its level plays 300 steps and draws 640x360; native = sandbox"
+else
+	fail "other games: the 640x360 game with large pictures did not play ($(size "$work/wide/s.tga"); $(grep -E 'loadError|OUT_OF_MEMORY|Init failed' "$work/wide/w" "$work/wide/w.err" | head -3 | tr '\n' ' '))"
+fi
+mkdir -p "$work/wide4"
+cp "$work/zips/big.zip" "$work/wide4/big.zip"
+printf '{"game": ["big.zip"]}' > "$work/wide4/slots"
+printf '{"startLevel": "levels/sunshine-1.lev", "resolution": 4}' > "$work/wide4/settings"
+"$native" "$work/wide4" --frames 12 --screenshot 11:"$work/wide4/s.tga" > "$work/wide4/n" 2> "$work/wide4/n.err" || true
+"$wbx" "$core" "$work/wide4" --frames 12 > "$work/wide4/w" 2> "$work/wide4/w.err" || true
+if [ "$(size "$work/wide4/s.tga")" = 2560x1440 ]; then
+	same "other games" "$work/wide4/w" "$work/wide4/n" "the 640x360 game at resolution 4 draws the whole 2560x1440; native = sandbox"
+else
+	fail "other games: the 640x360 game at resolution 4 drew $(size "$work/wide4/s.tga"), not 2560x1440"
+fi
+mkdir -p "$work/huge"
+cp "$work/zips/huge.zip" "$work/huge/huge.zip"
+printf '{"game": ["huge.zip"]}' > "$work/huge/slots"
+printf '{"resolution": 4}' > "$work/huge/settings"
+out="$("$native" "$work/huge" --frames 1 2>&1 || true)"
+outw="$("$wbx" "$core" "$work/huge" --frames 1 2>&1 || true)"
+if echo "$out" | grep -q 'loadError=error.window_too_big.4000.2400.4.3840.2160' && echo "$outw" | grep -q 'loadError=error.window_too_big.4000.2400.4.3840.2160'; then
+	pass "other games: a 1000x600 game at resolution 4 (4000x2400) is refused with its size and the largest the core draws"
+else
+	fail "other games: the 4000x2400 window was not refused ($(echo "$out" | grep -E 'loadError' | head -1))"
+fi
+ashura="$root/tests/roms-local/ashura.zip"
+if [ -f "$ashura" ]; then
+	mkdir -p "$work/ashura"
+	ln -sf "$ashura" "$work/ashura/game.zip"
+	printf '{"game": ["game.zip"]}' > "$work/ashura/slots"
+	printf '{}' > "$work/ashura/settings"
+	"$native" "$work/ashura" --frames 600 --draw-every 100 > "$work/ashura/n" 2> "$work/ashura/n.err" || true
+	"$wbx" "$core" "$work/ashura" --frames 600 --draw-every 100 > "$work/ashura/w" 2> "$work/ashura/w.err" || true
+	if [ -n "$(value "$work/ashura/w" videoHash)" ]; then
+		same "other games" "$work/ashura/w" "$work/ashura/n" "Ashura The Glitch plays its first 600 steps; native = sandbox"
+	else
+		fail "other games: Ashura The Glitch did not start in the sandbox ($(grep -E 'loadError|OUT_OF_MEMORY|Init failed' "$work/ashura/w" "$work/ashura/w.err" | head -3 | tr '\n' ' '))"
+	fi
+else
+	echo "SKIP other games: Ashura The Glitch (put its zip from gamejolt.com at tests/roms-local/ashura.zip to run it)"
 fi
 mkdir -p "$work/sv" "$work/sv-out/notes"
 cp "$work/zips/saves.zip" "$work/sv/saves.zip"

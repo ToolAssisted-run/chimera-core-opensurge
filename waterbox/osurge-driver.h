@@ -33,9 +33,12 @@ enum OsurgeButton
 	OSG_BTN_COUNT
 };
 
-/* the picture: the engine's window at its largest resolution (4x of 426x240) */
-#define OSG_VIDEO_MAX_WIDTH 1704
-#define OSG_VIDEO_MAX_HEIGHT 960
+/* the picture: the engine's window, the game's screen size (surge.cfg's
+ * screen_size; 426x240 for Surge the Rabbit) times the resolution setting.
+ * The largest the core hands over is 3840x2160: a game whose window is
+ * larger is refused at start with the sizes named. */
+#define OSG_VIDEO_MAX_WIDTH 3840
+#define OSG_VIDEO_MAX_HEIGHT 2160
 
 /* the engine's step is 1/60 of a second; sound is 44100 Hz stereo, 16 bits:
  * 735 frames of it a step, exactly */
