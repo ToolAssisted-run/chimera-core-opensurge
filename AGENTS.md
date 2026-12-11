@@ -25,7 +25,7 @@ zip.
 - `waterbox/osurge-driver.c`: the machine (the engine's loop in steps, the
   picture, the sound, the controls). `osfiles.c`: every file the engine opens
   (the game's zip, the user folder in memory). `seams.c`: the clock, the random
-  numbers, the draw calls, the native dialogs. `game-state.c`: the memory
+  numbers, the native dialogs. `game-state.c`: the memory
   domain and the properties. `wbx-entry.c`: the guest's exports. `detmath.c`:
   the math functions.
 - `waterbox/waterbox.config`, `file_slots.json`, `default_keybinds.json`,
@@ -54,7 +54,9 @@ cd waterbox
   a thread, a host folder, the environment or the C library's math or random
   numbers is answered by the core.
 - Not drawing a step (`SetRenderingEnabled(0)`) must leave the machine as it
-  is: the gate's `undrawn` and `turbo` tests hold it.
+  is, to the byte of a savestate: the engine draws every step, and only the
+  copy of the picture is skipped. The gate's `undrawn` and `turbo` tests and
+  the frontend test's `engine:turbo-states` hold it.
 - Every new test is broken on purpose once and seen to fail.
 - No game of anyone's but Surge the Rabbit's in the repository or the package.
 - Plain language and ASCII in documents. Commits: `type(scope): what`, a short

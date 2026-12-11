@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include <allegro5/allegro.h>
+#include <emulibc.h>
 
 #include "core/commandline.h"
 #include "core/engine.h"
@@ -63,13 +64,14 @@ struct driver
 
 static struct driver g;
 
-/* the picture, outside `g` so that starting (which clears `g`) does not
- * touch it: only the rows a game's picture fills are ever written, so a
- * 426x240 game's savestates carry 0.4 MB of it, not the whole 33 MB */
-static uint32_t g_video[OSG_VIDEO_MAX_WIDTH * OSG_VIDEO_MAX_HEIGHT];
-
-/* seams.c: when set, the engine's draw calls do nothing (the picture is not looked at) */
-extern int osurge_skip_drawing;
+/* The picture handed out is in no savestate (ECL_INVISIBLE): a Turbo seek
+ * runs steps without reading it, and a state stored on the way must be the
+ * same bytes as one stored after the same steps read. The engine draws every
+ * step either way (into OSMesa's buffer, which stays in the state); a step
+ * read copies the whole picture again and nothing reads it back, so it is
+ * only output. Outside `g`, so that starting (which clears `g`) does not touch
+ * it. */
+ECL_INVISIBLE static uint32_t g_video[OSG_VIDEO_MAX_WIDTH * OSG_VIDEO_MAX_HEIGHT];
 static jmp_buf g_jmp;
 static int g_jmp_set;
 
@@ -185,13 +187,18 @@ void osurgedrv_set_button(int index, int down)
 	if (index >= 0 && index < OSG_BTN_COUNT) g.held[index] = down ? 1 : 0;
 }
 
-static void read_picture(void)
+/* the window's size, worked out on every step; and, on a step whose picture is
+ * looked at, the picture itself */
+static void read_picture(int copy)
 {
 	ALLEGRO_DISPLAY *d = al_get_current_display();
 	const unsigned char *px = d ? al_osmesa_pixels(d) : NULL;
 	if (!px) return;
 	int w = al_get_display_width(d), h = al_get_display_height(d);
 	if (w > OSG_VIDEO_MAX_WIDTH || h > OSG_VIDEO_MAX_HEIGHT) return; /* refused at start; the window never grows */
+	g.video_w = w;
+	g.video_h = h;
+	if (!copy) return;
 	int full = al_get_display_width(d);
 	/* OSMesa's buffer is RGBA with its bottom row first */
 	for (int y = 0; y < h; y++)
@@ -201,8 +208,6 @@ static void read_picture(void)
 		for (int x = 0; x < w; x++, s += 4)
 			o[x] = 0xFF000000u | (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | (uint32_t)s[2];
 	}
-	g.video_w = w;
-	g.video_h = h;
 }
 
 void osurgedrv_frame(int render)
@@ -214,7 +219,6 @@ void osurgedrv_frame(int render)
 		{
 			g_jmp_set = 1;
 			for (int i = 0; i < OSG_BTN_COUNT; i++) al_osmesa_set_key(k_keys[i], g.held[i] != 0);
-			osurge_skip_drawing = !render;
 			al_osmesa_advance_time(1.0 / 60.0);
 			if (!engine_step())
 			{
@@ -232,11 +236,10 @@ void osurgedrv_frame(int render)
 			g_jmp_set = 0;
 		}
 	}
-	osurge_skip_drawing = 0;
 	g.frames++;
 	if (g.dead) memset(g.audio, 0, sizeof g.audio);
 	else al_osmesa_render_audio(g.audio, OSG_AUDIO_FRAMES);
-	if (render && !g.dead) read_picture();
+	if (!g.dead) read_picture(render);
 	osurgedrv_state_publish();
 }
 

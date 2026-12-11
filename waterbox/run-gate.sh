@@ -14,6 +14,11 @@
 #                with every step drawn (sound and state; only the stale
 #                pictures differ)
 #   turbo        the first half not drawn: the rest the same
+#
+# A step "not drawn" is one run with SetRenderingEnabled(0), as Chimera's
+# Turbo seek runs it: the engine still draws it, and only the copy of its
+# picture is skipped (since 2026-12-11), so --draw-every saves the tests
+# little time.
 #   settings     startTime is the engine's clock and seed (the same time the
 #                same game, another time another one; the time zone is not
 #                read); resolution 2 draws a picture twice the size

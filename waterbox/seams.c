@@ -23,30 +23,7 @@
 #include <sys/time.h>
 #include <time.h>
 
-#include <GL/gl.h>
-
 #include "osurge-driver.h"
-
-/* ------------------------------------------------------------- drawing */
-
-/* Not drawn: when nobody will look at the picture (the frontend's fast
- * forward, a seek, a movie played without a window), the engine still runs
- * its whole step, its own drawing included, but the draw calls of Allegro's
- * OpenGL driver do nothing. Software OpenGL is the slowest thing in this
- * machine, and what it draws is read by nothing in the game (the tests
- * check that a run with a stretch not drawn is the same machine). */
-int osurge_skip_drawing;
-
-void __real_glDrawArrays(GLenum mode, GLint first, GLsizei count);
-void __real_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices);
-void __wrap_glDrawArrays(GLenum mode, GLint first, GLsizei count)
-{
-	if (!osurge_skip_drawing) __real_glDrawArrays(mode, first, count);
-}
-void __wrap_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
-{
-	if (!osurge_skip_drawing) __real_glDrawElements(mode, count, type, indices);
-}
 
 /* ----------------------------------------------------------------- time */
 

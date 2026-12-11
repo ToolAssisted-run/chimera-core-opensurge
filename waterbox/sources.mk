@@ -41,7 +41,7 @@ CORE_CFLAGS_COMMON := -std=gnu11 -O2 $(NO_BUILTIN_MATH) -DCHIMERA_CORE=1
 # ---- the calls the core answers itself (a link wrap each, in both builds)
 WRAPS := fopen fopen64 open open64 close read write pread pread64 lseek lseek64 fstat fstat64 stat stat64 lstat lstat64 \
 	access mkdir rmdir unlink remove rename opendir readdir readdir64 closedir realpath getcwd readlink fsync ftruncate \
-	getenv qsort glDrawArrays glDrawElements exit time localtime localtime_r gettimeofday clock_gettime rand srand random srandom getpwuid getuid \
+	getenv qsort exit time localtime localtime_r gettimeofday clock_gettime rand srand random srandom getpwuid getuid \
 	$(MATH_FUNCS)
 WRAP_FLAGS := $(foreach w,$(WRAPS),-Wl,--wrap=$(w))
 

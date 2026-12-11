@@ -80,15 +80,17 @@ of which is softpipe running Allegro's fragment shader in its interpreter
 (measured by sampling the native build's stack, `OSG_PROF`). Quality low is no
 faster, and a 2x picture is four times the work.
 
-Not drawing is far cheaper: a step whose picture nobody looks at
+Until 2026-12-11 a step whose picture nobody looks at
 (`SetRenderingEnabled(0)`: the frontend's fast forward, a seek, a movie played
-without a window) has the draw calls of Allegro's OpenGL driver
-(`glDrawArrays`, `glDrawElements`) skipped, link wraps in `seams.c`, and costs
-about 0.01 seconds of CPU: 600 steps with every 60th drawn take 7.6 seconds,
-against 225 seconds all drawn. The engine still runs its whole step, drawing
-code included, and the tests prove that this leaves the machine as it is:
-300 steps drawn every step and drawn every 100th have the same sound and the
-same game state, and so does a run whose first half is not drawn.
+without a window) skipped the draw calls of Allegro's OpenGL driver and cost
+about 0.01 seconds of CPU. That made a savestate stored on such a step
+different bytes from one stored after the same steps drawn, so it was removed
+(see "2026-12-11: every step is drawn" below). Now the engine draws every step,
+and a step not looked at skips only the copy of the picture out of OpenGL's
+buffer: it costs about what a drawn step costs. The tests prove that this
+leaves the machine as it is: 300 steps drawn every step and drawn every 100th
+have the same sound and the same game state, and so does a run whose first
+half is not drawn.
 
 ## The licence audit (Surge the Rabbit's files)
 
@@ -133,7 +135,7 @@ Speed:
 | What | Time |
 |---|---|
 | a step drawn, in a level, 426x240 | about 0.37 s (600 steps in 3 min 46 s) |
-| a step not drawn | a few ms (3000 steps, every 50th drawn: 32 s native, 37 s sandbox) |
+| a step not drawn | as a drawn step since 2026-12-11 (a few ms before: 3000 steps, every 50th drawn, took 32 s native, 37 s sandbox) |
 | Chimera's window, steps drawn | about 0.7 s a step (150 steps in 1 min 48 s) |
 
 Where a drawn step's time goes (the native build, its stack sampled 200 times a
@@ -152,8 +154,8 @@ A 2x picture has four times the pixels (not measured).
 | rerecord | the sandbox saved and loaded before every one of the 3000 steps (19.3 MB a state): identical to the straight run |
 | session | saved at step 1500, a new host, loaded, finished: identical |
 | pictures | native and sandbox, 300 steps with every step drawn: identical |
-| undrawn | 300 steps drawn every 100th, against every step drawn: the same sound and game state |
-| turbo | the first half not drawn: the second half's pictures, the sound and the state the same |
+| undrawn | 300 steps drawn every 100th, against every step drawn: the same sound and game state (since 2026-12-11 a step not drawn is still drawn by the engine; only its picture is not copied out) |
+| turbo | the first half not drawn: the second half's pictures, the sound and the state the same (as for undrawn) |
 | settings | startTime: the same time the same game, another time another, both builds agree; the host's time zone (Asia/Tokyo against UTC) is not read; resolution 2 draws 852x480 |
 | game | Surge the Rabbit's files as a zip in a folder, given to the `game` slot: the same 400 steps, pictures included, as the built-in copy; native = sandbox |
 | saves | a file the project starts with is in Game > Export Save Data, byte for byte |
@@ -304,3 +306,60 @@ machine, `touch` them. The numbers above are from the run after that.
 - Windows and macOS were not run.
 - The new texts in the other 25 languages were written by an AI model and not
   read by native speakers.
+
+## 2026-12-11: every step is drawn (owner, 2026-12-11)
+
+Decision (owner, 2026-12-11): the engine draws every step, also a step whose
+picture nobody looks at. Chosen knowing that a seek becomes 50 to 100 times
+slower.
+
+**Why.** Chimera's Turbo seek runs steps with `SetRenderingEnabled(0)` and
+stores savestates on the way; the state history (TAStudio's) compares them
+with states stored after the same steps drawn. Chimera's
+`chimera-run --check-turbo-states` runs a route both ways and compares the
+bytes. On the core as it was (nightly-2026-12-01), at steps 100, 200 and 300
+of the 1500-step route in Sunshine Paradise 1, every state differed: 3.6 to
+4.0 MB of memory in 1,688 to 3,676 places, and the page map. Skipping the
+OpenGL draw calls (`glDrawArrays`, `glDrawElements`, wrapped in `seams.c`)
+left Mesa and the memory allocator with other memory in use, so the whole
+heap was laid out differently. The picture handed out (`g_video`, 410,784
+bytes at 426x240) was in the state too.
+
+**What changed.**
+
+- The draw-call wraps and their switch (`osurge_skip_drawing`) are gone from
+  `seams.c` and `sources.mk`: the engine's step is the same whether its
+  picture is looked at or not.
+- A step not looked at skips only the copy of the picture out of OpenGL's
+  buffer into `g_video`.
+- `g_video` is `ECL_INVISIBLE` (in no savestate): every step that is looked at
+  writes all of it again, and nothing reads it back. The picture's size is
+  worked out on every step.
+- `waterbox/tests/run-frontend.sh` runs the check at steps 100, 200 and 300
+  (`engine:turbo-states`).
+- The gate's `undrawn` and `turbo` tests are unchanged: they still compare the
+  sound and the game's state of a run with steps not drawn against one with
+  every step drawn. They now save the tests little time.
+
+**Measured** (the shared 256-thread machine, load average 130 to 300, so the
+times move by a factor of two from run to run; each pair was run one after
+the other):
+
+| | before | after |
+|---|---|---|
+| Turbo seek, 1500 steps of the route, no step drawn (`chimera-run`) | 4.5 s, 8.5 s | 180 s, 486 s |
+| the same 1500 steps, every step drawn | 396 s, 507 s | 179 s, 526 s |
+| `--check-turbo-states 100,200,300` (two runs drawn, two not) | 277 s, all three differ | 493 s, all three the same |
+| a savestate at step 300 | 15,040,778 bytes | 14,631,184 bytes (`g_video` left out) |
+| `waterbox/run-gate.sh` | 13 min | 91 min |
+| `waterbox/tests/run-frontend.sh` | about 10 min | 34 min (9 of 9 passing, `engine:turbo-states` included) |
+
+A Turbo seek now costs what play costs: 40 to 57 times what it did. The
+Game State at step 1500 was the same in all eight runs.
+
+**Broken on purpose.** With `g_video` put back in the state (the
+`ECL_INVISIBLE` taken away), the check fails at all three steps and names
+it: 410,490 to 410,784 bytes in one place, `g_video`.
+
+**Not proved.** Windows and macOS were not run. Chimera's window was not
+used to seek; only `chimera-run` was.

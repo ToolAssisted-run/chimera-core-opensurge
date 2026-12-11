@@ -44,7 +44,7 @@ All of them are in `waterbox/`; each takes `-m <miniBox dir>`.
 
 ## The tests
 
-    waterbox/run-gate.sh -m <mb>                          # the core's own tests (about N minutes)
+    waterbox/run-gate.sh -m <mb>                          # the core's own tests (about 1.5 hours on a busy machine: every step is drawn)
     waterbox/tests/run-frontend.sh --chimera-root <chimera> -m <mb>   # the package through chimera-run and Chimera's window
     <chimera>/build/meson-linux/source/ui/test-packages build/package   # Chimera's contract tests
 
